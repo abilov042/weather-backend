@@ -1,0 +1,10 @@
+spring:
+  application:
+    name: weather-backend
+
+weather:
+  open-meteo:
+    geocoding-url: https://geocoding-api.open-meteo.com
+    forecast-url: https://api.open-meteo.com
+    # Total time allowed for one call, including reading the body.
+    timeout: 4s

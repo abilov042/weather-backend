@@ -1,0 +1,177 @@
+openapi: 3.0.3
+info:
+  title: Weather API
+  version: 1.0.0
+  description: Current weather by city name. Source of truth for weather-backend and weather-frontend.
+servers:
+  - url: /
+security: []
+tags:
+  - name: Weather
+    description: Current weather
+
+paths:
+  /api/v1/weather/current:
+    get:
+      tags: [Weather]
+      operationId: getCurrentWeather
+      summary: Get the current weather for a city
+      description: >-
+        Finds the best matching populated place for the given name and returns its current weather.
+        Clients decide by `code` on errors. Any response not described here must be treated
+        as `WEATHER_UNAVAILABLE`.
+      parameters:
+        - name: city
+          in: query
+          required: true
+          description: >-
+            City name in any spelling, UTF-8 percent-encoded. Surrounding whitespace is trimmed
+            before the length limits are applied.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 100
+          example: Gəncə
+      responses:
+        '200':
+          description: Current weather for the matched city
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CurrentWeather'
+              examples:
+                withCountry:
+                  summary: City with a known country
+                  value:
+                    city: Gəncə
+                    country: Azərbaycan
+                    temperatureC: -0.4
+                    condition: OVERCAST
+                withoutCountry:
+                  summary: The weather source gives no country
+                  value:
+                    city: Example City
+                    country: null
+                    temperatureC: 21.3
+                    condition: CLEAR
+        '400':
+          description: The city name is missing, blank or longer than 100 characters after trimming
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/InvalidCityProblem'
+              example:
+                title: Bad Request
+                status: 400
+                detail: City name must be 1 to 100 characters long
+                code: INVALID_CITY
+        '404':
+          description: No populated place matches the city name
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/CityNotFoundProblem'
+              example:
+                title: Not Found
+                status: 404
+                detail: No city matches the given name
+                code: CITY_NOT_FOUND
+        '503':
+          description: The weather source failed, timed out or returned unusable data
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/WeatherUnavailableProblem'
+              example:
+                title: Service Unavailable
+                status: 503
+                detail: The weather source is unavailable
+                code: WEATHER_UNAVAILABLE
+
+components:
+  schemas:
+    CurrentWeather:
+      type: object
+      required: [city, country, temperatureC, condition]
+      properties:
+        city:
+          type: string
+          minLength: 1
+          description: Place name, in Azerbaijani when the weather source has it
+        country:
+          type: string
+          nullable: true
+          description: Country name, in Azerbaijani when the weather source has it. Null when the source gives none.
+        temperatureC:
+          type: number
+          description: Temperature in degrees Celsius, not rounded. Clients round it for display.
+        condition:
+          $ref: '#/components/schemas/WeatherCondition'
+
+    WeatherCondition:
+      type: string
+      description: Weather condition code. Clients own the displayed text.
+      enum:
+        - CLEAR
+        - MAINLY_CLEAR
+        - PARTLY_CLOUDY
+        - OVERCAST
+        - FOG
+        - DRIZZLE
+        - FREEZING_DRIZZLE
+        - RAIN
+        - FREEZING_RAIN
+        - SNOW
+        - RAIN_SHOWERS
+        - SNOW_SHOWERS
+        - THUNDERSTORM
+        - THUNDERSTORM_HAIL
+        - UNKNOWN
+
+    Problem:
+      type: object
+      description: RFC 9457 problem. `title` and `detail` are for developers and must not be shown to users.
+      required: [title, status]
+      properties:
+        type:
+          type: string
+          format: uri-reference
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+          format: uri-reference
+
+    InvalidCityProblem:
+      allOf:
+        - $ref: '#/components/schemas/Problem'
+        - type: object
+          required: [code]
+          properties:
+            code:
+              type: string
+              enum: [INVALID_CITY]
+
+    CityNotFoundProblem:
+      allOf:
+        - $ref: '#/components/schemas/Problem'
+        - type: object
+          required: [code]
+          properties:
+            code:
+              type: string
+              enum: [CITY_NOT_FOUND]
+
+    WeatherUnavailableProblem:
+      allOf:
+        - $ref: '#/components/schemas/Problem'
+        - type: object
+          required: [code]
+          properties:
+            code:
+              type: string
+              enum: [WEATHER_UNAVAILABLE]
